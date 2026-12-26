@@ -665,11 +665,70 @@ button {
   }
 
   .reveal-bar {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 140px);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 172px);
   }
 
   .hud-actions {
     gap: 5px;
+  }
+}
+
+/* Explorer Touch Joystick & Jump Button */
+.controls-overlay {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 92px);
+  left: 16px;
+  right: 16px;
+  z-index: 26;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.joystick-base {
+  pointer-events: auto;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  background: rgba(24, 19, 68, 0.56);
+  backdrop-filter: blur(12px);
+  border: 2px solid rgba(53, 214, 255, 0.6);
+  display: grid;
+  place-items: center;
+  touch-action: none;
+}
+
+.joystick-knob {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--cyan), var(--purple));
+  border: 2px solid #ffffff;
+}
+
+.action-pad {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+}
+
+.action-circle-btn {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  background: rgba(108, 76, 241, 0.75);
+  color: #ffffff;
+  font-size: 22px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+@media (max-width: 767px) {
+  .controls-overlay {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 166px);
   }
 }
 
