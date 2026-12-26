@@ -285,7 +285,8 @@ export default function App() {
       default:
         return {
           spawn: [0, 1.5, 8] as [number, number, number],
-          boundary: 23,
+          boundary: 55,
+          freeFlight: true,
           getGround: getHubGroundHeight,
           zones: HUB_ZONES,
         };
@@ -386,6 +387,7 @@ export default function App() {
           <PlayerController
             spawnPosition={worldConfig.spawn}
             boundaryRadius={worldConfig.boundary}
+            freeFlight={Boolean((worldConfig as { freeFlight?: boolean }).freeFlight)}
             getGroundHeight={worldConfig.getGround}
             zones={worldConfig.zones}
             isModalOpen={Boolean(openPlaceId)}

@@ -13,6 +13,7 @@ export interface InteractiveZone {
 interface PlayerControllerProps {
   spawnPosition: [number, number, number];
   boundaryRadius: number;
+  freeFlight?: boolean;
   getGroundHeight: (x: number, z: number) => number;
   zones: InteractiveZone[];
   isModalOpen: boolean;
@@ -30,6 +31,7 @@ const TMP_LOOK = new THREE.Vector3();
 export default function PlayerController({
   spawnPosition,
   boundaryRadius,
+  freeFlight = false,
   getGroundHeight,
   zones,
   isModalOpen,
@@ -105,26 +107,38 @@ export default function PlayerController({
     vel.current.x = THREE.MathUtils.lerp(vel.current.x, dirX * forward * speed, 7 * dt);
     vel.current.z = THREE.MathUtils.lerp(vel.current.z, dirZ * forward * speed, 7 * dt);
 
-    if (!isModalOpen && k.Space && isGrounded.current) {
-      vel.current.y = 10.5;
+    if (!isModalOpen && k.Space && (isGrounded.current || freeFlight)) {
+      vel.current.y = freeFlight ? 12.0 : 10.5;
       isGrounded.current = false;
+    } else if (!isModalOpen && freeFlight && (k.KeyQ || k.ControlLeft)) {
+      vel.current.y = -10.0;
+    } else if (freeFlight) {
+      vel.current.y = THREE.MathUtils.lerp(vel.current.y, 0, 3 * dt);
     } else {
       vel.current.y -= 24 * dt;
     }
 
     pos.current.addScaledVector(vel.current, dt);
+    if (freeFlight) {
+      pos.current.y = THREE.MathUtils.clamp(pos.current.y, -12, 28);
+    }
 
     // Clamp to natural world boundary
     const clamped = clampToWorldBoundary(pos.current.x, pos.current.z, boundaryRadius);
     pos.current.x = clamped.x;
     pos.current.z = clamped.z;
 
-    // Ground detection
-    const groundY = getGroundHeight(pos.current.x, pos.current.z) + 0.8;
-    if (pos.current.y <= groundY) {
-      pos.current.y = groundY;
-      if (vel.current.y < 0) vel.current.y = 0;
-      isGrounded.current = true;
+    // Ground detection (in hub, only collide with the central plaza r < 23.5)
+    const distFromCenter = Math.hypot(pos.current.x, pos.current.z);
+    if (!freeFlight || distFromCenter < 23.5) {
+      const groundY = getGroundHeight(pos.current.x, pos.current.z) + 0.8;
+      if (pos.current.y <= groundY) {
+        pos.current.y = groundY;
+        if (vel.current.y < 0) vel.current.y = 0;
+        isGrounded.current = true;
+      } else {
+        isGrounded.current = false;
+      }
     } else {
       isGrounded.current = false;
     }

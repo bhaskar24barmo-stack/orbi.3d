@@ -87,6 +87,27 @@ export default function CentralUniverseScene({
         <pointLight position={[0, 3.0, 0]} intensity={2.6} distance={18} color="#35d6ff" />
       </group>
 
+      {/* Floating Open-Space Ring Gates */}
+      {[
+        [0, 6, -32],
+        [30, 5, 0],
+        [-30, 5, 0],
+        [0, 6, 32],
+      ].map(([x, y, z], i) => (
+        <mesh
+          key={i}
+          position={[x, y, z]}
+          rotation={[0, (i % 2) * (Math.PI / 2), 0]}
+        >
+          <torusGeometry args={[3.2, 0.16, 10, 32]} />
+          <meshStandardMaterial
+            color="#35d6ff"
+            emissive="#35d6ff"
+            emissiveIntensity={0.7}
+          />
+        </mesh>
+      ))}
+
       {/* Glowing Pathways to the 6 Dimensional Portals */}
       {ISLANDS.map((isl, idx) => {
         const a = (idx / ISLANDS.length) * Math.PI * 2;
