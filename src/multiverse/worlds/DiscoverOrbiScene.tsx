@@ -1,4 +1,5 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { createRockyTextures } from '../../utils/proceduralTextures.ts';
 import { InteractiveZone } from '../PlayerController.tsx';
@@ -12,7 +13,11 @@ interface DiscoverOrbiSceneProps {
 }
 
 export const DISCOVER_ORBI_ZONES: InteractiveZone[] = [
-  { id: 'ai_lab', label: '🧠 Open ORBI AI Lab', position: [0, 0, -14], radius: 4.8 },
+  { id: 'ai_lab', label: '🧠 AI Lab & Discovery Gallery', position: [0, 0, -14], radius: 4.8 },
+  { id: 'planet_explorer', label: '🪐 Planet Explorer', position: [-13, 0, -6], radius: 4.2 },
+  { id: 'space_station', label: '🛰️ Space Station Deck', position: [13, 0, -6], radius: 4.2 },
+  { id: 'journal', label: '📓 Exploration Journal', position: [-12, 0, 10], radius: 4.2 },
+  { id: 'hidden_discoveries', label: '💎 Hidden Discoveries', position: [12, 0, 10], radius: 4.2 },
   { id: 'exit_hub', label: '🌌 Return to Central Universe', position: [0, 0, 22], radius: 4.4 },
 ];
 
@@ -27,7 +32,14 @@ export default function DiscoverOrbiScene({
   onExitToHub,
   onOpenPanel,
 }: DiscoverOrbiSceneProps) {
+  const orreryRef = useRef<THREE.Group>(null);
   const alienTex = useMemo(() => createRockyTextures('#0f172a', '#7c3aed', 88), []);
+
+  useFrame(({ clock }) => {
+    if (!reducedMotion && orreryRef.current) {
+      orreryRef.current.rotation.y = clock.elapsedTime * 0.6;
+    }
+  });
 
   return (
     <group>
@@ -41,7 +53,7 @@ export default function DiscoverOrbiScene({
         <meshStandardMaterial map={alienTex.map} roughness={0.75} metalness={0.25} />
       </mesh>
 
-      {/* Deep-Space Observatory Core */}
+      {/* A. AI Lab & Discovery Gallery */}
       <group
         position={[0, 0, -14]}
         onClick={(e) => {
@@ -63,6 +75,71 @@ export default function DiscoverOrbiScene({
         <mesh position={[0, 2.5, 0]} rotation={[Math.PI / 3, 0.4, 0]}>
           <torusGeometry args={[3.1, 0.14, 10, 32]} />
           <meshStandardMaterial color="#ffd23f" metalness={0.85} roughness={0.2} />
+        </mesh>
+      </group>
+
+      {/* B. Planet Explorer Hologram */}
+      <group
+        ref={orreryRef}
+        position={[-13, 2.0, -6]}
+        onClick={(e) => {
+          e.stopPropagation();
+          onOpenPanel('orbi');
+        }}
+      >
+        <mesh>
+          <sphereGeometry args={[0.9, 16, 14]} />
+          <meshBasicMaterial color="#ffd23f" />
+        </mesh>
+        <mesh position={[2.0, 0.3, 0]}>
+          <sphereGeometry args={[0.45, 12, 10]} />
+          <meshBasicMaterial color="#35d6ff" />
+        </mesh>
+      </group>
+
+      {/* C. Space Station Deck */}
+      <group
+        position={[13, 0, -6]}
+        onClick={(e) => {
+          e.stopPropagation();
+          onOpenPanel('orbi');
+        }}
+      >
+        <mesh position={[0, 2.4, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[2.2, 0.35, 10, 24]} />
+          <meshStandardMaterial color="#475569" metalness={0.8} roughness={0.25} />
+        </mesh>
+      </group>
+
+      {/* D. Exploration Journal */}
+      <group
+        position={[-12, 0, 10]}
+        onClick={(e) => {
+          e.stopPropagation();
+          onOpenPanel('orbi');
+        }}
+      >
+        <mesh position={[0, 1.2, 0]}>
+          <boxGeometry args={[2.0, 2.4, 0.5]} />
+          <meshStandardMaterial color="#1e1b4b" metalness={0.7} />
+        </mesh>
+        <mesh position={[0, 1.5, 0.3]}>
+          <planeGeometry args={[1.6, 1.2]} />
+          <meshBasicMaterial color="#35d6ff" />
+        </mesh>
+      </group>
+
+      {/* E. Hidden Discoveries Artifact */}
+      <group
+        position={[12, 0, 10]}
+        onClick={(e) => {
+          e.stopPropagation();
+          onOpenPanel('orbi');
+        }}
+      >
+        <mesh position={[0, 1.5, 0]}>
+          <octahedronGeometry args={[1.0, 0]} />
+          <meshPhysicalMaterial color="#ff8fc7" emissive="#ff8fc7" emissiveIntensity={0.6} clearcoat={1} />
         </mesh>
       </group>
 

@@ -227,9 +227,9 @@ export default function App() {
         travelToWorld(wid);
       } else if (zone.id === 'exit_hub') {
         travelToWorld('hub');
-      } else if (zone.id === 'goals') {
+      } else if (zone.id === 'goals' || zone.id === 'goals_center') {
         setOpenPlaceId('quests');
-      } else if (zone.id === 'achievements') {
+      } else if (zone.id === 'achievements' || zone.id === 'future_gallery') {
         setOpenPlaceId('vault');
       } else if (currentWorld !== 'hub') {
         setOpenPlaceId(currentWorld);
@@ -362,6 +362,7 @@ export default function App() {
             )}
             {currentWorld === 'capsule' && (
               <LazyTimeCapsule
+                data={data}
                 reducedMotion={reducedMotion}
                 nearZoneId={nearZone?.id || null}
                 onExitToHub={() => travelToWorld('hub')}
