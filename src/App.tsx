@@ -1,11 +1,11 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
+import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import LoadingScreen from './components/LoadingScreen.tsx';
-import CentralUniverseScene, {
-  HUB_ZONES,
-  getHubGroundHeight,
-} from './multiverse/CentralUniverseScene.tsx';
+import SpaceEnvironment from './components/3d/SpaceEnvironment.tsx';
+import IslandRing from './components/3d/IslandRing.tsx';
+import SupportingCharacters from './components/3d/SupportingCharacters.tsx';
 import PlayerController, { InteractiveZone } from './multiverse/PlayerController.tsx';
 import {
   WorldLocationId,
@@ -287,8 +287,8 @@ export default function App() {
           spawn: [0, 1.5, 8] as [number, number, number],
           boundary: 55,
           freeFlight: true,
-          getGround: getHubGroundHeight,
-          zones: HUB_ZONES,
+          getGround: (_x: number, _z: number) => 0,
+          zones: [] as InteractiveZone[],
         };
     }
   }, [currentWorld]);
@@ -305,7 +305,7 @@ export default function App() {
           dpr={quality === 'LOW' ? [1, 1] : [1, 1.5]}
           shadows={quality !== 'LOW'}
           frameloop={isTabVisible ? 'always' : 'never'}
-          camera={{ fov: 48, near: 0.1, far: 180, position: [0, 6, 18] }}
+          camera={{ fov: 46, near: 0.1, far: 200, position: [0, 32, 74] }}
           gl={{
             antialias: quality !== 'LOW',
             powerPreference: 'high-performance',
@@ -314,12 +314,55 @@ export default function App() {
           }}
         >
           {currentWorld === 'hub' && (
-            <CentralUniverseScene
-              quality={quality}
-              reducedMotion={reducedMotion}
-              nearZoneId={nearZone?.id || null}
-              onEnterPortal={(id) => travelToWorld(id)}
-            />
+            <>
+              <SpaceEnvironment
+                lowGraphics={quality === 'LOW'}
+                reducedMotion={reducedMotion}
+              />
+              <SupportingCharacters
+                lowGraphics={quality === 'LOW'}
+                reducedMotion={reducedMotion}
+                completedQuestsCount={data.quests.filter((q) => q.done).length}
+                onCatchComet={() => {
+                  playCometSound(muted);
+                  const fact =
+                    COMET_FACTS[data.collectedFacts.length % COMET_FACTS.length];
+                  setOrbiMood('wink');
+                  setOrbiMessage(`☄️ Comet Fact: ${fact}`);
+                }}
+              />
+              <IslandRing
+                selectedId={null}
+                revealingId={null}
+                litMap={litMap}
+                quality={quality}
+                reducedMotion={reducedMotion}
+                playerPosition={playerPosition}
+                onSelectIsland={(id) => travelToWorld(id)}
+                onStarfishTap={() => {
+                  playTapSound(muted);
+                  setOrbiMood('thumbs-up');
+                  setOrbiMessage('🌟 You found a friendly space starfish!');
+                }}
+                onCrystalCollect={(id) => {
+                  playCometSound(muted);
+                  setOrbiMood('celebrate');
+                  setOrbiMessage(
+                    `💎 Energy crystal collected on ${ISLANDS.find((i) => i.id === id)?.name}!`
+                  );
+                }}
+              />
+              <OrbitControls
+                enablePan={false}
+                enableZoom
+                enableDamping={!reducedMotion}
+                dampingFactor={0.08}
+                minDistance={18}
+                maxDistance={105}
+                minPolarAngle={Math.PI / 8}
+                maxPolarAngle={Math.PI / 2.02}
+              />
+            </>
           )}
 
           <Suspense fallback={null}>
@@ -379,26 +422,30 @@ export default function App() {
             )}
           </Suspense>
 
-          <Orbi3DCompanion
-            targetPosition={playerPosition}
-            moodColor={orbiMood === 'celebrate' ? '#ffd23f' : '#35d6ff'}
-            reducedMotion={reducedMotion}
-          />
+          {currentWorld !== 'hub' && (
+            <>
+              <Orbi3DCompanion
+                targetPosition={playerPosition}
+                moodColor={orbiMood === 'celebrate' ? '#ffd23f' : '#35d6ff'}
+                reducedMotion={reducedMotion}
+              />
 
-          <PlayerController
-            spawnPosition={worldConfig.spawn}
-            boundaryRadius={worldConfig.boundary}
-            freeFlight={Boolean((worldConfig as { freeFlight?: boolean }).freeFlight)}
-            getGroundHeight={worldConfig.getGround}
-            zones={worldConfig.zones}
-            isModalOpen={Boolean(openPlaceId)}
-            reducedMotion={reducedMotion}
-            touchMove={touchMove}
-            jumpTrigger={jumpTrigger}
-            onNearZoneChange={setNearZone}
-            onInteractZone={handleInteractZone}
-            onPositionUpdate={setPlayerPosition}
-          />
+              <PlayerController
+                spawnPosition={worldConfig.spawn}
+                boundaryRadius={worldConfig.boundary}
+                freeFlight={Boolean((worldConfig as { freeFlight?: boolean }).freeFlight)}
+                getGroundHeight={worldConfig.getGround}
+                zones={worldConfig.zones}
+                isModalOpen={Boolean(openPlaceId)}
+                reducedMotion={reducedMotion}
+                touchMove={touchMove}
+                jumpTrigger={jumpTrigger}
+                onNearZoneChange={setNearZone}
+                onInteractZone={handleInteractZone}
+                onPositionUpdate={setPlayerPosition}
+              />
+            </>
+          )}
 
           <AdaptiveFpsMonitor
             quality={quality}
@@ -529,7 +576,7 @@ export default function App() {
             </div>
           )}
 
-          {!openPlaceId && (
+          {currentWorld !== 'hub' && !openPlaceId && (
             <VirtualJoystick
               onChange={setTouchMove}
               onVertical={() => {}}
