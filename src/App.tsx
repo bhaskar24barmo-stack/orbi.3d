@@ -1,12 +1,33 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import LoadingScreen from './components/LoadingScreen.tsx';
-import SpaceEnvironment from './components/3d/SpaceEnvironment.tsx';
-import IslandRing from './components/3d/IslandRing.tsx';
-import ExplorerRig from './components/3d/ExplorerRig.tsx';
+import CentralUniverseScene, {
+  HUB_ZONES,
+  getHubGroundHeight,
+} from './multiverse/CentralUniverseScene.tsx';
+import PlayerController, { InteractiveZone } from './multiverse/PlayerController.tsx';
+import {
+  WorldLocationId,
+  loadMultiverseState,
+  saveMultiverseState,
+} from './multiverse/WorldPersistence.ts';
+import { MY_WORLD_ZONES, getMyWorldGroundHeight } from './multiverse/worlds/MyWorldScene.tsx';
+import { FUTURE_ME_ZONES, getFutureMeGroundHeight } from './multiverse/worlds/FutureMeScene.tsx';
+import {
+  MEMORY_VAULT_ZONES,
+  getMemoryVaultGroundHeight,
+} from './multiverse/worlds/MemoryVaultScene.tsx';
+import { MY_QUESTS_ZONES, getMyQuestsGroundHeight } from './multiverse/worlds/MyQuestsScene.tsx';
+import {
+  TIME_CAPSULE_ZONES,
+  getTimeCapsuleGroundHeight,
+} from './multiverse/worlds/TimeCapsuleScene.tsx';
+import {
+  DISCOVER_ORBI_ZONES,
+  getDiscoverOrbiGroundHeight,
+} from './multiverse/worlds/DiscoverOrbiScene.tsx';
 import Orbi3DCompanion from './components/3d/Orbi3DCompanion.tsx';
-import SupportingCharacters from './components/3d/SupportingCharacters.tsx';
 import AdaptiveFpsMonitor from './components/3d/AdaptiveFpsMonitor.tsx';
 import BottomMenu from './components/BottomMenu.tsx';
 import OrbiGuide, { OrbiMood } from './components/OrbiGuide.tsx';
@@ -14,7 +35,7 @@ import PlacePanel from './components/PlacePanel.tsx';
 import ConfettiBurst from './components/ConfettiBurst.tsx';
 import VirtualJoystick from './components/VirtualJoystick.tsx';
 import { ISLANDS, IslandId } from './data/islands.ts';
-import { CameraMode, GraphicsQuality } from './types/graphics.ts';
+import { GraphicsQuality } from './types/graphics.ts';
 import {
   UniverseData,
   clearAllDeviceData,
@@ -34,6 +55,13 @@ import {
   stopBuddyVoice,
 } from './utils/audio.ts';
 
+const LazyMyWorld = lazy(() => import('./multiverse/worlds/MyWorldScene.tsx'));
+const LazyFutureMe = lazy(() => import('./multiverse/worlds/FutureMeScene.tsx'));
+const LazyMemoryVault = lazy(() => import('./multiverse/worlds/MemoryVaultScene.tsx'));
+const LazyMyQuests = lazy(() => import('./multiverse/worlds/MyQuestsScene.tsx'));
+const LazyTimeCapsule = lazy(() => import('./multiverse/worlds/TimeCapsuleScene.tsx'));
+const LazyDiscoverOrbi = lazy(() => import('./multiverse/worlds/DiscoverOrbiScene.tsx'));
+
 const COMET_FACTS = [
   'AI learns patterns from examples — just like you learn by practicing!',
   'More varied examples help AI work fairly for everyone, everywhere.',
@@ -49,28 +77,23 @@ const STUDY_TIPS = [
 ];
 
 const QUALITY_ORDER: GraphicsQuality[] = ['LOW', 'HIGH', 'ULTRA'];
-const CAMERA_ORDER: CameraMode[] = ['orbit', 'third-person', 'first-person'];
-const CAMERA_LABEL: Record<CameraMode, string> = {
-  orbit: '🛰️ Orbit',
-  'third-person': '🚀 3rd Person',
-  'first-person': '👁️ 1st Person',
-};
 
 export default function App() {
-  const [loadProgress, setLoadProgress] = useState(15);
+  const [loadProgress, setLoadProgress] = useState(20);
   const [ready, setReady] = useState(false);
   const [quality, setQuality] = useState<GraphicsQuality>('HIGH');
-  const [cameraMode, setCameraMode] = useState<CameraMode>('orbit');
   const [muted, setMuted] = useState(true);
   const [audioUnlocked, setAudioUnlocked] = useState(false);
   const [tiltEnabled, setTiltEnabled] = useState(false);
 
-  const [selectedIslandId, setSelectedIslandId] = useState<IslandId | null>(null);
-  const [nearIslandId, setNearIslandId] = useState<IslandId | null>(null);
-  const [revealingId, setRevealingId] = useState<IslandId | null>(null);
+  const [currentWorld, setCurrentWorld] = useState<WorldLocationId>(
+    () => loadMultiverseState().lastWorld
+  );
+  const [warpLabel, setWarpLabel] = useState<string | null>(null);
+  const [nearZone, setNearZone] = useState<InteractiveZone | null>(null);
   const [openPlaceId, setOpenPlaceId] = useState<IslandId | null>(null);
 
-  const [playerPosition, setPlayerPosition] = useState<[number, number, number]>([0, 2.5, 30]);
+  const [playerPosition, setPlayerPosition] = useState<[number, number, number]>([0, 1, 8]);
   const [touchMove, setTouchMove] = useState({ x: 0, y: 0 });
   const [jumpTrigger, setJumpTrigger] = useState(0);
 
@@ -80,6 +103,36 @@ export default function App() {
   const [orbiMessage, setOrbiMessage] = useState<string | null>(null);
   const [confettiActive, setConfettiActive] = useState(false);
   const [focusSecondsLeft, setFocusSecondsLeft] = useState<number | null>(null);
+
+  const [isTabVisible, setIsTabVisible] = useState(() =>
+    typeof document !== 'undefined' ? !document.hidden : true
+  );
+  const [reducedMotion, setReducedMotion] = useState(() =>
+    typeof window !== 'undefined'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false
+  );
+
+  useEffect(() => {
+    loadAllPhotosFromIDB().then(setPhotos);
+    const timer = window.setInterval(() => {
+      setLoadProgress((prev) => {
+        if (prev >= 100) {
+          window.clearInterval(timer);
+          return 100;
+        }
+        return Math.min(100, prev + 35);
+      });
+    }, 200);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (loadProgress >= 100) {
+      const doneTimer = window.setTimeout(() => setReady(true), 200);
+      return () => window.clearTimeout(doneTimer);
+    }
+  }, [loadProgress]);
 
   useEffect(() => {
     if (focusSecondsLeft === null) return;
@@ -98,38 +151,6 @@ export default function App() {
     return () => window.clearInterval(t);
   }, [focusSecondsLeft, muted]);
 
-  const [isTabVisible, setIsTabVisible] = useState(() =>
-    typeof document !== 'undefined' ? !document.hidden : true
-  );
-  const [reducedMotion, setReducedMotion] = useState(() =>
-    typeof window !== 'undefined'
-      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      : false
-  );
-
-  const revealTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    loadAllPhotosFromIDB().then(setPhotos);
-    const timer = window.setInterval(() => {
-      setLoadProgress((prev) => {
-        if (prev >= 100) {
-          window.clearInterval(timer);
-          return 100;
-        }
-        return Math.min(100, prev + 30);
-      });
-    }, 220);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
-    if (loadProgress >= 100) {
-      const doneTimer = window.setTimeout(() => setReady(true), 200);
-      return () => window.clearTimeout(doneTimer);
-    }
-  }, [loadProgress]);
-
   useEffect(() => {
     const onVisChange = () => setIsTabVisible(!document.hidden);
     document.addEventListener('visibilitychange', onVisChange);
@@ -139,13 +160,7 @@ export default function App() {
     mq.addEventListener('change', onMqChange);
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpenPlaceId(null);
-        setRevealingId(null);
-        setSelectedIslandId(null);
-      } else if (e.key.toLowerCase() === 'c' && !openPlaceId) {
-        setCameraMode((prev) => CAMERA_ORDER[(CAMERA_ORDER.indexOf(prev) + 1) % CAMERA_ORDER.length]);
-      }
+      if (e.key === 'Escape') setOpenPlaceId(null);
     };
     window.addEventListener('keydown', onKeyDown);
 
@@ -155,7 +170,7 @@ export default function App() {
       window.removeEventListener('keydown', onKeyDown);
       stopAmbientMusic();
     };
-  }, [openPlaceId]);
+  }, []);
 
   const updateData = useCallback((updater: (prev: UniverseData) => UniverseData) => {
     setData((prev) => {
@@ -165,43 +180,32 @@ export default function App() {
     });
   }, []);
 
-  const handleSelectIsland = useCallback(
-    (id: IslandId) => {
-      playTapSound(muted);
-      setSelectedIslandId(id);
-      setCameraMode('third-person');
+  const travelToWorld = useCallback(
+    (target: WorldLocationId) => {
+      playCometSound(muted);
       setOpenPlaceId(null);
-      setRevealingId(null);
-      setOrbiMood('swim');
-      const isl = ISLANDS.find((i) => i.id === id);
-      if (isl) {
-        setOrbiMessage(
-          `Landed on ${isl.emoji} ${isl.name}! Roam with WASD/Joystick, or tap "Open ${isl.name}"!`
-        );
+      setNearZone(null);
+      const label =
+        target === 'hub'
+          ? '🌌 Warping to Central Universe Hub…'
+          : `✨ Entering ${ISLANDS.find((i) => i.id === target)?.emoji} ${ISLANDS.find((i) => i.id === target)?.name}…`;
+
+      if (!reducedMotion) {
+        setWarpLabel(label);
+        window.setTimeout(() => setWarpLabel(null), 550);
       }
+
+      setCurrentWorld(target);
+      saveMultiverseState({ lastWorld: target, discoveredLocations: [] });
+      setOrbiMood(target === 'hub' ? 'wave' : 'swim');
+      setOrbiMessage(
+        target === 'hub'
+          ? 'Welcome to the Central Universe Hub! Walk or tap a portal to enter a world!'
+          : `Welcome to ${ISLANDS.find((i) => i.id === target)?.name}! Explore with WASD/Joystick & press E to interact!`
+      );
     },
-    [muted]
+    [muted, reducedMotion]
   );
-
-  const handleSkipReveal = () => {
-    if (!revealingId) return;
-    if (revealTimerRef.current) window.clearTimeout(revealTimerRef.current);
-    const id = revealingId;
-    setRevealingId(null);
-    setOpenPlaceId(id);
-    setOrbiMood('idle');
-  };
-
-  const handleHome = () => {
-    playTapSound(muted);
-    if (revealTimerRef.current) window.clearTimeout(revealTimerRef.current);
-    setRevealingId(null);
-    setOpenPlaceId(null);
-    setSelectedIslandId(null);
-    setCameraMode('orbit');
-    setOrbiMood('wave');
-    setOrbiMessage(null);
-  };
 
   const handleToggleSound = () => {
     const nextMuted = !muted;
@@ -216,33 +220,91 @@ export default function App() {
     }
   };
 
-  const handleCatchComet = () => {
-    playCometSound(muted);
-    const fact = COMET_FACTS[data.collectedFacts.length % COMET_FACTS.length];
-    setOrbiMood('wink');
-    setOrbiMessage(`☄️ Comet Fact: ${fact}`);
-    updateData((prev) => ({
-      ...prev,
-      collectedFacts: prev.collectedFacts.includes(fact)
-        ? prev.collectedFacts
-        : [...prev.collectedFacts, fact],
-    }));
-  };
+  const handleInteractZone = useCallback(
+    (zone: InteractiveZone) => {
+      if (zone.id.startsWith('portal_')) {
+        const wid = zone.id.replace('portal_', '') as IslandId;
+        travelToWorld(wid);
+      } else if (zone.id === 'exit_hub') {
+        travelToWorld('hub');
+      } else if (zone.id === 'goals') {
+        setOpenPlaceId('quests');
+      } else if (zone.id === 'achievements') {
+        setOpenPlaceId('vault');
+      } else if (currentWorld !== 'hub') {
+        setOpenPlaceId(currentWorld);
+      }
+    },
+    [currentWorld, travelToWorld]
+  );
+
+  const worldConfig = useMemo(() => {
+    switch (currentWorld) {
+      case 'world':
+        return {
+          spawn: [0, 1.5, 15] as [number, number, number],
+          boundary: 32,
+          getGround: getMyWorldGroundHeight,
+          zones: MY_WORLD_ZONES,
+        };
+      case 'future':
+        return {
+          spawn: [0, 1.5, 15] as [number, number, number],
+          boundary: 30,
+          getGround: getFutureMeGroundHeight,
+          zones: FUTURE_ME_ZONES,
+        };
+      case 'vault':
+        return {
+          spawn: [0, 1.5, 15] as [number, number, number],
+          boundary: 29,
+          getGround: getMemoryVaultGroundHeight,
+          zones: MEMORY_VAULT_ZONES,
+        };
+      case 'quests':
+        return {
+          spawn: [0, 1.5, 15] as [number, number, number],
+          boundary: 30,
+          getGround: getMyQuestsGroundHeight,
+          zones: MY_QUESTS_ZONES,
+        };
+      case 'capsule':
+        return {
+          spawn: [0, 1.5, 15] as [number, number, number],
+          boundary: 29,
+          getGround: getTimeCapsuleGroundHeight,
+          zones: TIME_CAPSULE_ZONES,
+        };
+      case 'orbi':
+        return {
+          spawn: [0, 1.5, 15] as [number, number, number],
+          boundary: 30,
+          getGround: getDiscoverOrbiGroundHeight,
+          zones: DISCOVER_ORBI_ZONES,
+        };
+      default:
+        return {
+          spawn: [0, 1.5, 8] as [number, number, number],
+          boundary: 23,
+          getGround: getHubGroundHeight,
+          zones: HUB_ZONES,
+        };
+    }
+  }, [currentWorld]);
 
   const litMap = useMemo(() => getIslandProgressMap(data), [data]);
-  const completedQuestsCount = data.quests.filter((q) => q.done).length;
-  const nearIsland = ISLANDS.find((i) => i.id === nearIslandId) || null;
 
   return (
     <main>
       {!ready && <LoadingScreen progress={loadProgress} />}
+      {warpLabel && <div className="warp-overlay">{warpLabel}</div>}
 
       <div className="universe-canvas">
         <Canvas
           dpr={quality === 'LOW' ? [1, 1] : [1, 1.5]}
           shadows={quality !== 'LOW'}
           frameloop={isTabVisible ? 'always' : 'never'}
-          camera={{ fov: 46, near: 0.1, far: 200, position: [0, 32, 74] }}
+          camera={{ fov: 48, near: 0.1, far: 180, position: [0, 6, 18] }}
           gl={{
             antialias: quality !== 'LOW',
             powerPreference: 'high-performance',
@@ -250,53 +312,91 @@ export default function App() {
             toneMappingExposure: 1.12,
           }}
         >
-          <SpaceEnvironment
-            lowGraphics={quality === 'LOW'}
-            reducedMotion={reducedMotion}
-          />
-          <SupportingCharacters
-            lowGraphics={quality === 'LOW'}
-            reducedMotion={reducedMotion}
-            completedQuestsCount={completedQuestsCount}
-            onCatchComet={handleCatchComet}
-          />
-          <IslandRing
-            selectedId={selectedIslandId}
-            revealingId={revealingId}
-            litMap={litMap}
-            quality={quality}
-            reducedMotion={reducedMotion}
-            playerPosition={playerPosition}
-            onSelectIsland={handleSelectIsland}
-            onStarfishTap={() => {
-              playTapSound(muted);
-              setOrbiMood('thumbs-up');
-              setOrbiMessage('🌟 You found a friendly space starfish!');
-            }}
-            onCrystalCollect={(id) => {
-              playCometSound(muted);
-              setOrbiMood('celebrate');
-              setOrbiMessage(`💎 Energy crystal collected on ${ISLANDS.find((i) => i.id === id)?.name}!`);
-            }}
-          />
-          {cameraMode !== 'orbit' && (
-            <Orbi3DCompanion
-              targetPosition={playerPosition}
-              moodColor={orbiMood === 'celebrate' ? '#ffd23f' : '#35d6ff'}
+          {currentWorld === 'hub' && (
+            <CentralUniverseScene
+              quality={quality}
               reducedMotion={reducedMotion}
+              nearZoneId={nearZone?.id || null}
+              onEnterPortal={(id) => travelToWorld(id)}
             />
           )}
-          <ExplorerRig
-            cameraMode={cameraMode}
-            selectedId={selectedIslandId}
+
+          <Suspense fallback={null}>
+            {currentWorld === 'world' && (
+              <LazyMyWorld
+                data={data}
+                quality={quality}
+                reducedMotion={reducedMotion}
+                nearZoneId={nearZone?.id || null}
+                onExitToHub={() => travelToWorld('hub')}
+                onOpenPanel={(p) => setOpenPlaceId(p)}
+              />
+            )}
+            {currentWorld === 'future' && (
+              <LazyFutureMe
+                quality={quality}
+                reducedMotion={reducedMotion}
+                nearZoneId={nearZone?.id || null}
+                onExitToHub={() => travelToWorld('hub')}
+                onOpenPanel={(p) => setOpenPlaceId(p)}
+              />
+            )}
+            {currentWorld === 'vault' && (
+              <LazyMemoryVault
+                data={data}
+                reducedMotion={reducedMotion}
+                nearZoneId={nearZone?.id || null}
+                onExitToHub={() => travelToWorld('hub')}
+                onOpenPanel={(p) => setOpenPlaceId(p)}
+              />
+            )}
+            {currentWorld === 'quests' && (
+              <LazyMyQuests
+                data={data}
+                reducedMotion={reducedMotion}
+                nearZoneId={nearZone?.id || null}
+                onExitToHub={() => travelToWorld('hub')}
+                onOpenPanel={(p) => setOpenPlaceId(p)}
+              />
+            )}
+            {currentWorld === 'capsule' && (
+              <LazyTimeCapsule
+                reducedMotion={reducedMotion}
+                nearZoneId={nearZone?.id || null}
+                onExitToHub={() => travelToWorld('hub')}
+                onOpenPanel={(p) => setOpenPlaceId(p)}
+              />
+            )}
+            {currentWorld === 'orbi' && (
+              <LazyDiscoverOrbi
+                reducedMotion={reducedMotion}
+                nearZoneId={nearZone?.id || null}
+                onExitToHub={() => travelToWorld('hub')}
+                onOpenPanel={(p) => setOpenPlaceId(p)}
+              />
+            )}
+          </Suspense>
+
+          <Orbi3DCompanion
+            targetPosition={playerPosition}
+            moodColor={orbiMood === 'celebrate' ? '#ffd23f' : '#35d6ff'}
             reducedMotion={reducedMotion}
-            tiltEnabled={tiltEnabled}
+          />
+
+          <PlayerController
+            spawnPosition={worldConfig.spawn}
+            boundaryRadius={worldConfig.boundary}
+            getGroundHeight={worldConfig.getGround}
+            zones={worldConfig.zones}
             isModalOpen={Boolean(openPlaceId)}
+            reducedMotion={reducedMotion}
             touchMove={touchMove}
             jumpTrigger={jumpTrigger}
+            onNearZoneChange={setNearZone}
+            onInteractZone={handleInteractZone}
             onPositionUpdate={setPlayerPosition}
-            onNearIslandChange={setNearIslandId}
           />
+
           <AdaptiveFpsMonitor
             quality={quality}
             onAutoDowngrade={(next) => {
@@ -312,27 +412,15 @@ export default function App() {
           <header className="top-hud">
             <div className="brand-pill">
               <span>🌌</span>
-              <span className="brand-full">ORBI – My Universe</span>
+              <span className="brand-full">
+                {currentWorld === 'hub'
+                  ? 'ORBI – Central Universe'
+                  : `ORBI – ${ISLANDS.find((i) => i.id === currentWorld)?.name}`}
+              </span>
               <span className="brand-short">ORBI</span>
             </div>
 
             <div className="hud-actions">
-              <button
-                type="button"
-                className="brand-pill"
-                style={{ cursor: 'pointer' }}
-                onClick={() =>
-                  setCameraMode(
-                    (prev) =>
-                      CAMERA_ORDER[
-                        (CAMERA_ORDER.indexOf(prev) + 1) % CAMERA_ORDER.length
-                      ]
-                  )
-                }
-              >
-                <span>{CAMERA_LABEL[cameraMode]}</span>
-              </button>
-
               <button
                 type="button"
                 className="brand-pill"
@@ -364,7 +452,7 @@ export default function App() {
           </header>
 
           <OrbiGuide
-            selectedId={selectedIslandId}
+            selectedId={currentWorld === 'hub' ? null : currentWorld}
             mood={orbiMood}
             wardrobe={data.wardrobe}
             customMessage={orbiMessage}
@@ -381,7 +469,7 @@ export default function App() {
                 const msg = `Let’s visit ${nextIsland.emoji} ${nextIsland.name} next!`;
                 setOrbiMessage(msg);
                 speakBuddy(msg, muted);
-                handleSelectIsland(nextIsland.id);
+                travelToWorld(nextIsland.id);
               } else {
                 const msg = '🌟 Amazing! All 6 worlds are lit up in your universe!';
                 setOrbiMood('celebrate');
@@ -413,35 +501,32 @@ export default function App() {
             }}
           />
 
-          {revealingId && (
+          {nearZone && !openPlaceId && (
             <div className="reveal-bar">
               <button
                 type="button"
                 className="btn-primary"
-                onClick={handleSkipReveal}
+                onClick={() => handleInteractZone(nearZone)}
               >
-                Open Now →
+                {nearZone.label} [E]
               </button>
             </div>
           )}
 
-          {(selectedIslandId || nearIsland) && !openPlaceId && (
+          {!nearZone && currentWorld !== 'hub' && !openPlaceId && (
             <div className="reveal-bar">
               <button
                 type="button"
                 className="btn-primary"
-                onClick={() =>
-                  setOpenPlaceId((selectedIslandId || nearIsland!.id) as IslandId)
-                }
+                onClick={() => setOpenPlaceId(currentWorld)}
               >
-                {(ISLANDS.find((i) => i.id === (selectedIslandId || nearIsland?.id))?.emoji || '✨')}{' '}
-                Open{' '}
-                {ISLANDS.find((i) => i.id === (selectedIslandId || nearIsland?.id))?.name}
+                {ISLANDS.find((i) => i.id === currentWorld)?.emoji} Open{' '}
+                {ISLANDS.find((i) => i.id === currentWorld)?.name}
               </button>
             </div>
           )}
 
-          {cameraMode !== 'orbit' && !openPlaceId && (
+          {!openPlaceId && (
             <VirtualJoystick
               onChange={setTouchMove}
               onVertical={() => {}}
@@ -453,9 +538,9 @@ export default function App() {
           )}
 
           <BottomMenu
-            selectedId={selectedIslandId}
-            onSelectIsland={handleSelectIsland}
-            onHome={handleHome}
+            selectedId={currentWorld === 'hub' ? null : currentWorld}
+            onSelectIsland={(id) => travelToWorld(id)}
+            onHome={() => travelToWorld('hub')}
           />
         </>
       )}
