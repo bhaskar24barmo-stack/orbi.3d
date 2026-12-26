@@ -1,0 +1,65 @@
+export const ISLAND_RADIUS = 6.2;
+
+export const ISLANDS = [
+  {
+    id: 'world',
+    name: 'My World',
+    emoji: '🎨',
+    tagline: 'Paint & decorate your personal universe',
+    color: '#6ddc6a',
+    accent: '#ffd23f',
+    angle: 0,
+  },
+  {
+    id: 'future',
+    name: 'Future Me',
+    emoji: '🔮',
+    tagline: 'See who you can become',
+    color: '#b48bff',
+    accent: '#6c4cf1',
+    angle: Math.PI / 3,
+  },
+  {
+    id: 'quests',
+    name: 'My Quests',
+    emoji: '🚀',
+    tagline: 'Set missions & celebrate wins',
+    color: '#ffc247',
+    accent: '#ff6b6b',
+    angle: (2 * Math.PI) / 3,
+  },
+  {
+    id: 'capsule',
+    name: 'Time Capsule',
+    emoji: '💌',
+    tagline: 'Write a letter to your future self',
+    color: '#ff85b3',
+    accent: '#ffc1df',
+    angle: Math.PI,
+  },
+  {
+    id: 'vault',
+    name: 'Memory Vault',
+    emoji: '🏅',
+    tagline: 'Keep proud moments & photos',
+    color: '#4fd8c4',
+    accent: '#ffd23f',
+    angle: (4 * Math.PI) / 3,
+  },
+  {
+    id: 'orbi',
+    name: 'Discover ORBI',
+    emoji: '🤖',
+    tagline: 'From AI learner to AI builder',
+    color: '#66a8ff',
+    accent: '#6c4cf1',
+    angle: (5 * Math.PI) / 3,
+  },
+].map((island) => ({
+  ...island,
+  position: [
+    Math.sin(island.angle) * ISLAND_RADIUS,
+    0,
+    Math.cos(island.angle) * ISLAND_RADIUS,
+  ],
+}));

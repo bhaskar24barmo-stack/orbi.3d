@@ -1,0 +1,693 @@
+:root {
+  --purple: #6c4cf1;
+  --cyan: #35d6ff;
+  --pink: #ff8fc7;
+  --gold: #ffd23f;
+  --night: #14103a;
+  --card: #1d1752;
+  --soft: #2b236e;
+  --ink: #ffffff;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--night);
+}
+
+body {
+  font-family: 'Nunito', system-ui, -apple-system, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+  font-weight: 600;
+  color: var(--ink);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+h1,
+h2,
+h3,
+button {
+  font-family: 'Baloo 2', system-ui, sans-serif;
+}
+
+button {
+  min-height: 48px;
+  min-width: 48px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.universe-canvas {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+}
+
+/* Loading Screen with Orbi */
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+  background: radial-gradient(circle at 50% 35%, #2f1f7a 0%, var(--night) 72%);
+}
+
+.loading-orbi-img {
+  width: clamp(160px, 38vw, 220px);
+  height: auto;
+  filter: drop-shadow(0 16px 32px rgba(53, 214, 255, 0.32));
+  animation: orbiFloat 2.6s ease-in-out infinite;
+}
+
+.loading-title {
+  margin: 12px 0 4px;
+  font-size: clamp(28px, 6vw, 44px);
+  font-weight: 800;
+  line-height: 1.1;
+  color: #ffffff;
+  text-shadow: 0 3px 18px rgba(108, 76, 241, 0.7);
+}
+
+.loading-subtitle {
+  margin: 0 0 18px;
+  font-size: 16px;
+  color: var(--cyan);
+  font-weight: 700;
+}
+
+.loading-bar-track {
+  width: min(300px, 82vw);
+  height: 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 2px solid rgba(53, 214, 255, 0.45);
+  overflow: hidden;
+}
+
+.loading-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--purple), var(--cyan), var(--gold));
+  transition: width 0.25s ease;
+}
+
+.loading-privacy {
+  margin: 14px 0 0;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.78);
+  max-width: 340px;
+}
+
+/* Minimal HUD for Task 1 */
+.top-hud {
+  position: fixed;
+  top: env(safe-area-inset-top, 0px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  pointer-events: none;
+}
+
+.brand-pill {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  background: rgba(24, 19, 68, 0.56);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1.5px solid rgba(53, 214, 255, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 8px 24px rgba(0, 0, 0, 0.35);
+  border-radius: 999px;
+  padding: 6px 16px;
+  font-family: 'Baloo 2', sans-serif;
+  font-size: 17px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.hud-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.hud-hint {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 68px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 18;
+  background: rgba(20, 16, 58, 0.72);
+  backdrop-filter: blur(6px);
+  border-radius: 999px;
+  padding: 4px 14px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #ffffff;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* Always-visible Bottom Menu (48px+ tap targets) */
+.bottom-menu {
+  position: fixed;
+  bottom: env(safe-area-inset-bottom, 0px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: flex;
+  justify-content: center;
+  padding: 8px 10px 12px;
+  pointer-events: none;
+}
+
+.bottom-menu-inner {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 26px;
+  background: rgba(24, 19, 68, 0.56);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1.5px solid rgba(53, 214, 255, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 12px 32px rgba(0, 0, 0, 0.45);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.bottom-menu-inner::-webkit-scrollbar {
+  display: none;
+}
+
+.menu-btn {
+  flex-shrink: 0;
+  min-height: 48px;
+  min-width: 48px;
+  padding: 8px 14px;
+  border-radius: 18px;
+  border: 2px solid transparent;
+  background: var(--soft);
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: transform 0.14s ease, background 0.15s ease, border-color 0.15s ease;
+}
+
+.menu-btn:hover {
+  transform: translateY(-2px);
+  background: var(--purple);
+}
+
+.menu-btn.is-active {
+  background: var(--purple);
+  border-color: var(--gold);
+}
+
+.menu-btn.home-btn {
+  background: var(--gold);
+  color: var(--night);
+}
+
+.menu-btn.home-btn.is-active {
+  border-color: #ffffff;
+}
+
+.brand-short {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .brand-full {
+    display: none;
+  }
+  .brand-short {
+    display: inline;
+  }
+  .brand-pill {
+    font-size: 13.5px;
+    padding: 6px 10px;
+    white-space: nowrap;
+    gap: 5px;
+  }
+
+  .hud-hint {
+    font-size: 14px;
+    top: calc(env(safe-area-inset-top, 0px) + 64px);
+  }
+
+  .bottom-menu-inner {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+    gap: 6px;
+    padding: 6px;
+    border-radius: 20px;
+  }
+
+  .menu-btn {
+    justify-content: center;
+    padding: 6px 4px;
+    font-size: 13px;
+    border-radius: 14px;
+  }
+
+  .menu-btn.home-btn {
+    grid-column: span 2;
+  }
+}
+
+/* Orbi Companion Guide */
+.orbi-companion-wrap {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 72px);
+  left: 14px;
+  z-index: 25;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: min(360px, calc(100vw - 28px));
+  pointer-events: none;
+}
+
+.orbi-companion-btn {
+  pointer-events: auto;
+  position: relative;
+  flex-shrink: 0;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border-radius: 50%;
+  border: 3px solid var(--cyan);
+  background: rgba(20, 16, 58, 0.85);
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 8px 24px rgba(53, 214, 255, 0.3);
+  animation: orbiFloat 2.8s ease-in-out infinite;
+}
+
+.orbi-companion-btn.mood-celebrate {
+  animation: orbiCelebrate 0.55s ease-in-out 3;
+  border-color: var(--gold);
+}
+
+.orbi-companion-btn.mood-confused {
+  transform: rotate(-8deg);
+  border-color: var(--pink);
+}
+
+.orbi-companion-btn.wardrobe-gold-cap {
+  border-color: var(--gold);
+  box-shadow: 0 8px 24px rgba(255, 210, 63, 0.45);
+}
+
+.orbi-companion-img {
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+}
+
+.orbi-mood-badge,
+.orbi-wardrobe-badge {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--night);
+  border: 2px solid var(--gold);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+}
+
+.orbi-wardrobe-badge {
+  top: -4px;
+  left: -4px;
+  right: auto;
+  bottom: auto;
+}
+
+.orbi-speech-bubble {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: rgba(24, 19, 68, 0.64);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border: 1.5px solid rgba(255, 210, 63, 0.72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 10px 28px rgba(0, 0, 0, 0.42);
+  border-radius: 22px;
+  padding: 10px 13px;
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.orbi-speech-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.orbi-ultra-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.orbi-ultra-chip {
+  min-height: 36px;
+  min-width: 36px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(53, 214, 255, 0.55);
+  background: rgba(108, 76, 241, 0.42);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.orbi-ultra-chip.is-on {
+  background: rgba(255, 210, 63, 0.88);
+  color: var(--night);
+  border-color: #ffffff;
+}
+
+.orbi-bubble-close {
+  min-width: 36px;
+  min-height: 36px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--soft);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* Reveal Skip Bar */
+.reveal-bar {
+  position: fixed;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 92px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 32;
+}
+
+/* Pop-up Modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(20, 16, 58, 0.72);
+  backdrop-filter: blur(5px);
+  display: grid;
+  place-items: center;
+  padding: 14px;
+}
+
+.modal-card {
+  width: min(580px, 95vw);
+  max-height: 86vh;
+  overflow-y: auto;
+  background: var(--card);
+  color: #ffffff;
+  border: 4px solid var(--cyan);
+  border-radius: 26px;
+  padding: 18px 20px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  user-select: text;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.modal-header h2 {
+  margin: 0;
+  font-size: clamp(22px, 4vw, 28px);
+  color: var(--gold);
+}
+
+.modal-close-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  border: 0;
+  background: var(--soft);
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.modal-card input,
+.modal-card textarea,
+.modal-card select {
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  color: #ffffff;
+  background: var(--soft);
+  border: 2px solid rgba(53, 214, 255, 0.35);
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin: 6px 0;
+}
+
+.btn-primary {
+  font-size: 16px;
+  font-weight: 800;
+  border: 2px solid var(--cyan);
+  border-radius: 18px;
+  padding: 10px 18px;
+  background: var(--purple);
+  color: #ffffff;
+  cursor: pointer;
+  margin-top: 6px;
+}
+
+.btn-soft {
+  font-size: 15px;
+  font-weight: 800;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  padding: 8px 12px;
+  background: var(--soft);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.btn-soft.is-picked {
+  background: var(--purple);
+  border-color: var(--gold);
+}
+
+.btn-soft.btn-sm {
+  min-height: 36px;
+  min-width: 36px;
+  padding: 4px 10px;
+  font-size: 14px;
+}
+
+.btn-danger {
+  font-size: 16px;
+  font-weight: 800;
+  border: 2px solid var(--pink);
+  border-radius: 14px;
+  padding: 8px 14px;
+  background: #7f1d1d;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.panel-card {
+  background: var(--soft);
+  border-radius: 16px;
+  padding: 12px;
+  margin: 8px 0;
+}
+
+.highlight-card {
+  border: 2px solid var(--gold);
+}
+
+.error-card {
+  border: 2px solid var(--pink);
+}
+
+.row-wrap {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+
+.world-board {
+  border-radius: 18px;
+  padding: 12px;
+  min-height: 110px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.world-pin {
+  background: rgba(20, 16, 58, 0.85);
+  border-radius: 14px;
+  padding: 8px;
+  word-break: break-word;
+}
+
+.world-pin img,
+.vault-img {
+  width: 100%;
+  border-radius: 10px;
+  display: block;
+  margin-bottom: 6px;
+}
+
+.vault-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.sim-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  flex-wrap: wrap;
+}
+
+/* Confetti */
+.confetti-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -16px;
+  width: 10px;
+  height: 16px;
+  border-radius: 3px;
+  animation: confettiFall 2.2s linear forwards;
+}
+
+@keyframes confettiFall {
+  to {
+    transform: translateY(105vh) rotate(540deg);
+    opacity: 0.2;
+  }
+}
+
+@keyframes orbiCelebrate {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-12px) scale(1.08);
+  }
+}
+
+@media (max-width: 767px) {
+  .orbi-companion-wrap {
+    top: calc(env(safe-area-inset-top, 0px) + 76px);
+    left: 10px;
+    max-width: calc(100vw - 20px);
+  }
+
+  .orbi-companion-btn {
+    width: 60px;
+    height: 60px;
+  }
+
+  .orbi-companion-img {
+    width: 52px;
+    height: 52px;
+  }
+
+  .orbi-speech-bubble {
+    font-size: 15px;
+  }
+
+  .reveal-bar {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 140px);
+  }
+
+  .hud-actions {
+    gap: 5px;
+  }
+}
+
+@keyframes orbiFloat {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-orbi-img {
+    animation: none;
+  }
+  .loading-bar-fill {
+    transition: none;
+  }
+}
