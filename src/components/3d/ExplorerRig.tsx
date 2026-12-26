@@ -14,6 +14,7 @@ interface ExplorerRigProps {
   tiltEnabled: boolean;
   isModalOpen: boolean;
   touchMove: { x: number; y: number };
+  jumpTrigger: number;
   onPositionUpdate: (pos: [number, number, number]) => void;
   onNearIslandChange: (id: IslandId | null) => void;
 }
@@ -28,6 +29,7 @@ export default function ExplorerRig({
   tiltEnabled,
   isModalOpen,
   touchMove,
+  jumpTrigger,
   onPositionUpdate,
   onNearIslandChange,
 }: ExplorerRigProps) {
@@ -89,6 +91,12 @@ export default function ExplorerRig({
   }, [tiltEnabled]);
 
   useEffect(() => {
+    if (jumpTrigger > 0 && cameraMode !== 'orbit') {
+      velocity.current.y = 11.5;
+    }
+  }, [jumpTrigger, cameraMode]);
+
+  useEffect(() => {
     const isPhone = size.width < 768;
 
     if (selectedId) {
@@ -105,8 +113,12 @@ export default function ExplorerRig({
         desiredTarget.current.set(ix, iy + 1.8, iz);
         isFlying.current = true;
 
-        // Also move explorer craft near the selected planet's plaza
-        playerPos.current.set(ix + outward.x * 6, iy + 2.0, iz + outward.z * 6);
+        // Land explorer craft on the planet's terrain facing its central landmark
+        const lx = outward.x * 7.2;
+        const lz = outward.z * 7.2;
+        const groundY = iy + getLocalTerrainHeight(lx, lz, island.seed) + 0.85;
+        playerPos.current.set(ix + lx, groundY, iz + lz);
+        yaw.current = Math.atan2(lx, lz);
         velocity.current.set(0, 0, 0);
         return;
       }

@@ -311,11 +311,19 @@ export default function SpaceEnvironment({
         </mesh>
       </group>
 
-      {/* Distant Star Beacon + Volumetric Light Rays */}
+      {/* Distant Star Beacon + Volumetric Light Rays + Aurora Halo */}
       <group position={[0, 14, -56]}>
         <mesh>
           <sphereGeometry args={[3.2, 20, 16]} />
           <meshBasicMaterial color="#fffbeb" />
+        </mesh>
+        <mesh rotation={[1.2, 0.2, 0]}>
+          <torusGeometry args={[6.2, 0.14, 8, 40]} />
+          <meshBasicMaterial color="#35d6ff" transparent opacity={0.38} />
+        </mesh>
+        <mesh rotation={[-1.1, 0.3, 0]}>
+          <torusGeometry args={[7.8, 0.1, 8, 40]} />
+          <meshBasicMaterial color="#ff8fc7" transparent opacity={0.32} />
         </mesh>
         {!lowGraphics && (
           <mesh rotation={[0.45, 0, 0]} position={[0, -6, 16]}>

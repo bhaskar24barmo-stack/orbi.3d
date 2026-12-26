@@ -72,6 +72,7 @@ export default function App() {
 
   const [playerPosition, setPlayerPosition] = useState<[number, number, number]>([0, 2.5, 30]);
   const [touchMove, setTouchMove] = useState({ x: 0, y: 0 });
+  const [jumpTrigger, setJumpTrigger] = useState(0);
 
   const [data, setData] = useState<UniverseData>(() => loadUniverseData());
   const [photos, setPhotos] = useState<Record<string, string>>({});
@@ -168,26 +169,18 @@ export default function App() {
     (id: IslandId) => {
       playTapSound(muted);
       setSelectedIslandId(id);
-      setCameraMode('orbit');
+      setCameraMode('third-person');
       setOpenPlaceId(null);
+      setRevealingId(null);
       setOrbiMood('swim');
-      setOrbiMessage(null);
-
-      if (revealTimerRef.current) window.clearTimeout(revealTimerRef.current);
-
-      if (reducedMotion) {
-        setRevealingId(null);
-        setOpenPlaceId(id);
-      } else {
-        setRevealingId(id);
-        revealTimerRef.current = window.setTimeout(() => {
-          setRevealingId(null);
-          setOpenPlaceId(id);
-          setOrbiMood('idle');
-        }, 1800);
+      const isl = ISLANDS.find((i) => i.id === id);
+      if (isl) {
+        setOrbiMessage(
+          `Landed on ${isl.emoji} ${isl.name}! Roam with WASD/Joystick, or tap "Open ${isl.name}"!`
+        );
       }
     },
-    [muted, reducedMotion]
+    [muted]
   );
 
   const handleSkipReveal = () => {
@@ -300,6 +293,7 @@ export default function App() {
             tiltEnabled={tiltEnabled}
             isModalOpen={Boolean(openPlaceId)}
             touchMove={touchMove}
+            jumpTrigger={jumpTrigger}
             onPositionUpdate={setPlayerPosition}
             onNearIslandChange={setNearIslandId}
           />
@@ -431,14 +425,18 @@ export default function App() {
             </div>
           )}
 
-          {cameraMode !== 'orbit' && nearIsland && !openPlaceId && (
+          {(selectedIslandId || nearIsland) && !openPlaceId && (
             <div className="reveal-bar">
               <button
                 type="button"
                 className="btn-primary"
-                onClick={() => setOpenPlaceId(nearIsland.id)}
+                onClick={() =>
+                  setOpenPlaceId((selectedIslandId || nearIsland!.id) as IslandId)
+                }
               >
-                {nearIsland.emoji} Enter {nearIsland.name}
+                {(ISLANDS.find((i) => i.id === (selectedIslandId || nearIsland?.id))?.emoji || '✨')}{' '}
+                Open{' '}
+                {ISLANDS.find((i) => i.id === (selectedIslandId || nearIsland?.id))?.name}
               </button>
             </div>
           )}
@@ -447,7 +445,10 @@ export default function App() {
             <VirtualJoystick
               onChange={setTouchMove}
               onVertical={() => {}}
-              onBoost={() => {}}
+              onBoost={() => {
+                playTapSound(muted);
+                setJumpTrigger((n) => n + 1);
+              }}
             />
           )}
 

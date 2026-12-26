@@ -92,9 +92,36 @@ function MyWorldEnv({
   reducedMotion: boolean;
 }) {
   const waterRef = useRef<THREE.Mesh>(null);
+  const floraRef = useRef<THREE.Group>(null);
+  const fallRef = useRef<THREE.Mesh>(null);
+
+  const sporeGeo = useMemo(() => {
+    const count = quality === 'LOW' ? 18 : 48;
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2;
+      const r = 4 + (i % 7) * 1.4;
+      pos[i * 3] = Math.cos(a) * r;
+      pos[i * 3 + 1] = 0.6 + (i % 5) * 0.55;
+      pos[i * 3 + 2] = Math.sin(a) * r;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    return g;
+  }, [quality]);
+
   useFrame(({ clock }) => {
-    if (!reducedMotion && waterRef.current) {
-      waterRef.current.position.y = -0.35 + Math.sin(clock.elapsedTime * 1.2) * 0.04;
+    if (reducedMotion) return;
+    const t = clock.elapsedTime;
+    if (waterRef.current) {
+      waterRef.current.position.y = -0.35 + Math.sin(t * 1.2) * 0.04;
+    }
+    if (floraRef.current) {
+      floraRef.current.rotation.z = Math.sin(t * 1.4) * 0.03;
+    }
+    if (fallRef.current) {
+      (fallRef.current.material as THREE.MeshBasicMaterial).opacity =
+        0.55 + Math.sin(t * 4) * 0.15;
     }
   });
 
@@ -142,27 +169,50 @@ function MyWorldEnv({
         );
       })}
 
-      {/* Bioluminescent Trees */}
-      {trees.map(([x, z], i) => {
-        const y = getLocalTerrainHeight(x, z, seed);
-        return (
-          <group key={i} position={[x, y, z]}>
-            <mesh position={[0, 0.65, 0]}>
-              <cylinderGeometry args={[0.12, 0.2, 1.3, 8]} />
-              <meshStandardMaterial color="#4a3525" roughness={0.85} />
-            </mesh>
-            <mesh position={[0, 1.45, 0]}>
-              <icosahedronGeometry args={[0.68, 1]} />
-              <meshStandardMaterial
-                color="#10b981"
-                emissive="#059669"
-                emissiveIntensity={0.35}
-                roughness={0.55}
-              />
-            </mesh>
-          </group>
-        );
-      })}
+      {/* Bioluminescent Swaying Trees & Glowing Flowers */}
+      <group ref={floraRef}>
+        {trees.map(([x, z], i) => {
+          const y = getLocalTerrainHeight(x, z, seed);
+          return (
+            <group key={i} position={[x, y, z]}>
+              <mesh position={[0, 0.65, 0]}>
+                <cylinderGeometry args={[0.12, 0.2, 1.3, 8]} />
+                <meshStandardMaterial color="#4a3525" roughness={0.85} />
+              </mesh>
+              <mesh position={[0, 1.45, 0]}>
+                <icosahedronGeometry args={[0.68, 1]} />
+                <meshStandardMaterial
+                  color="#10b981"
+                  emissive="#059669"
+                  emissiveIntensity={0.4}
+                  roughness={0.5}
+                />
+              </mesh>
+              {/* Glowing Space Flower at tree base */}
+              <mesh position={[0.48, 0.15, 0.32]}>
+                <octahedronGeometry args={[0.18, 0]} />
+                <meshBasicMaterial color={i % 2 === 0 ? '#ffd23f' : '#ff8fc7'} />
+              </mesh>
+            </group>
+          );
+        })}
+      </group>
+
+      {/* Cascading Cosmic Waterfall off the rim */}
+      <mesh ref={fallRef} position={[0, -2.1, 14.9]} rotation={[0.12, 0, 0]}>
+        <planeGeometry args={[2.2, 4.2]} />
+        <meshBasicMaterial
+          color="#35d6ff"
+          transparent
+          opacity={0.62}
+          side={THREE.DoubleSide}
+        />
+      </mesh>
+
+      {/* Floating Glowing Spores / Fireflies */}
+      <points geometry={sporeGeo}>
+        <pointsMaterial color="#ffd23f" size={0.18} sizeAttenuation transparent opacity={0.85} />
+      </points>
     </group>
   );
 }
